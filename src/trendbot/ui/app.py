@@ -110,9 +110,23 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     </div>
 
     <script>
+        // Results come from the open web and from LLMs: treat every field as text.
+        const ESCAPES = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'};
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, ch => ESCAPES[ch]);
+        }
+        function safeUrl(value) {
+            const url = String(value ?? '').trim();
+            return /^https?:/i.test(url) ? esc(url) : '#';
+        }
+        function num(value) {
+            const n = Number(value);
+            return Number.isFinite(n) ? n : 0;
+        }
+
         function setStatus(msg, type) {
             document.getElementById('status').innerHTML =
-                `<div class="status ${type}">${msg}</div>`;
+                `<div class="status ${esc(type)}">${esc(msg)}</div>`;
         }
 
         async function runPipeline() {
@@ -159,47 +173,48 @@ HTML_TEMPLATE = """<!DOCTYPE html>
                 const t = pkg.tutorial;
                 const s = pkg.score;
                 html += `<div class="card">
-                    <h3>${i+1}. ${t.title}</h3>
+                    <h3>${i+1}. ${esc(t.title)}</h3>
                     <div class="meta">
-                        <span class="tag">${t.platform}</span>
-                        <span class="tag">${t.niche}</span>
-                        <a href="${t.url}" target="_blank">View tutorial</a>
+                        <span class="tag">${esc(t.platform)}</span>
+                        <span class="tag">${esc(t.niche)}</span>
+                        <a href="${safeUrl(t.url)}" target="_blank" rel="noopener noreferrer">View tutorial</a>
                     </div>
-                    <div class="score-bar"><div class="score-fill" style="width:${s.final_score*100}%"></div></div>
-                    <div class="meta">Score: ${s.final_score.toFixed(3)} (R:${s.recency.toFixed(2)} E:${s.engagement.toFixed(2)} A:${s.authority.toFixed(2)})</div>`;
+                    <div class="score-bar"><div class="score-fill" style="width:${num(s.final_score)*100}%"></div></div>
+                    <div class="meta">Score: ${num(s.final_score).toFixed(3)} (R:${num(s.recency).toFixed(2)} E:${num(s.engagement).toFixed(2)} A:${num(s.authority).toFixed(2)})</div>`;
 
-                if (pkg.why_trending) html += `<p style="margin:8px 0"><b>Why trending:</b> ${pkg.why_trending}</p>`;
+                if (pkg.why_trending) html += `<p style="margin:8px 0"><b>Why trending:</b> ${esc(pkg.why_trending)}</p>`;
 
                 if (pkg.concepts && pkg.concepts.length > 0) {
                     html += '<div style="margin:8px 0"><b>Concepts:</b><ul>';
-                    pkg.concepts.forEach(c => { html += `<li><b>${c.hook}</b> — ${c.angle}</li>`; });
+                    pkg.concepts.forEach(c => { html += `<li><b>${esc(c.hook)}</b> — ${esc(c.angle)}</li>`; });
                     html += '</ul></div>';
                 }
 
                 if (pkg.lyrics && pkg.lyrics.full_text) {
                     html += `<details><summary style="cursor:pointer;color:#c084fc">Show Lyrics</summary>
-                        <div class="lyrics-box">${pkg.lyrics.full_text}</div></details>`;
+                        <div class="lyrics-box">${esc(pkg.lyrics.full_text)}</div></details>`;
                 }
 
                 if (pkg.suno_prompt && pkg.suno_prompt.style_prompt) {
+                    const sp = pkg.suno_prompt;
                     html += `<details><summary style="cursor:pointer;color:#c084fc">Suno Prompt</summary>
-                        <div class="lyrics-box"><b>Style:</b> ${pkg.suno_prompt.style_prompt}
-<b>Negative:</b> ${pkg.suno_prompt.negative_prompt || 'none'}
+                        <div class="lyrics-box"><b>Style:</b> ${esc(sp.style_prompt)}
+<b>Negative:</b> ${esc(sp.negative_prompt || 'none')}
 
 <b>Short version:</b>
-${pkg.suno_prompt.short_version_lyrics || 'N/A'}
+${esc(sp.short_version_lyrics || 'N/A')}
 
 <b>Full version:</b>
-${pkg.suno_prompt.full_version_lyrics || 'N/A'}</div></details>`;
+${esc(sp.full_version_lyrics || 'N/A')}</div></details>`;
                 }
 
                 if (pkg.viral_packaging && pkg.viral_packaging.suggested_title) {
                     const vp = pkg.viral_packaging;
                     html += `<details><summary style="cursor:pointer;color:#c084fc">Viral Packaging</summary>
-                        <div class="lyrics-box"><b>Title:</b> ${vp.suggested_title}
-<b>10s Hook:</b> ${vp.ten_second_hook_script}
-<b>TikTok:</b> ${vp.tiktok_caption}
-<b>Hashtags:</b> ${(vp.hashtags || []).join(' ')}</div></details>`;
+                        <div class="lyrics-box"><b>Title:</b> ${esc(vp.suggested_title)}
+<b>10s Hook:</b> ${esc(vp.ten_second_hook_script)}
+<b>TikTok:</b> ${esc(vp.tiktok_caption)}
+<b>Hashtags:</b> ${esc((vp.hashtags || []).join(' '))}</div></details>`;
                 }
 
                 html += '</div>';
